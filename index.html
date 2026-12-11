@@ -6,7 +6,7 @@
 <title>바다의 시간</title>
 <style>
   :root {
-    --bg: #e4ebf3; --ink: #3d4a63; --sub: #66738c; --accent: #2f6fb0;
+    --bg: #e4ebf3; --ink: #3d4a63; --sub: #4d5a73; --accent: #1f5c99;
     --light: #ffffff; --dark: #b8c4d6;
     --out: 7px 7px 16px var(--dark), -7px -7px 16px var(--light);
     --small: 4px 4px 9px var(--dark), -4px -4px 9px var(--light);
@@ -17,7 +17,7 @@
   body {
     height: 100dvh; display: flex; flex-direction: column; gap: clamp(8px, 2vh, 18px);
     padding: clamp(10px, 2.5vh, 24px); background: var(--bg); color: var(--ink);
-    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; text-align: center;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; text-align: center; word-break: keep-all;
   }
   h1 { font-size: clamp(16px, 3.2vh, 28px); }
   .wrap { flex: 1; min-height: 0; display: flex; gap: clamp(12px, 2vw, 24px); }
@@ -26,8 +26,9 @@
   .view { width: 100%; height: 100%; border-radius: 16px; overflow: hidden; position: relative; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .panel {
+    overflow-y: auto;
     flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;
-    justify-content: center; gap: clamp(6px, 1.8vh, 16px); padding: clamp(10px, 2vh, 20px);
+    justify-content: safe center; gap: clamp(6px, 1.8vh, 16px); padding: clamp(10px, 2vh, 20px);
   }
   #time {
     padding: clamp(6px, 2vh, 20px) 4px; border-radius: 20px; box-shadow: var(--in);
@@ -37,30 +38,40 @@
   .buttons { display: flex; justify-content: center; gap: 12px; }
   button {
     flex: 1; max-width: 140px; padding: clamp(8px, 1.7vh, 14px) 8px; border: 0; border-radius: 999px;
-    font: inherit; font-weight: 700; cursor: pointer; background: var(--bg); color: var(--ink); box-shadow: var(--small);
+    font: inherit; font-weight: 700; min-height: 44px; touch-action: manipulation; cursor: pointer; background: var(--bg); color: var(--ink); box-shadow: var(--small);
   }
   button.main { color: var(--accent); }
   button:active:not(:disabled) { box-shadow: var(--in); }
   button:disabled { opacity: .4; cursor: default; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .tools { display: flex; justify-content: center; gap: 8px; }
+  .tools button { max-width: none; flex: 0 1 auto; min-height: 36px; padding: 6px 14px; font-size: 12px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .stat { padding: clamp(6px, 1.2vh, 10px) 4px; border-radius: 14px; box-shadow: var(--small); font-size: 11px; color: var(--sub); }
+  .stat { padding: clamp(6px, 1.2vh, 10px) 4px; border-radius: 14px; box-shadow: var(--small); font-size: 12px; color: var(--sub); }
   .stat b { display: block; margin-top: 2px; font-size: clamp(13px, 2.2vh, 18px); color: var(--ink); }
   /* 기록 칸은 8개로 높이가 고정되어 스크롤이 생기지 않습니다 */
   ol {
-    list-style: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr);
-    grid-auto-flow: column; gap: 6px 12px; height: clamp(92px, 17vh, 150px); flex: none;
-    padding: 10px; border-radius: 16px; box-shadow: var(--in); font: clamp(10px, 1.7vh, 13px) Consolas, monospace;
+    list-style: none; display: grid; grid-template-rows: repeat(9, 1fr);
+    height: clamp(150px, 25vh, 220px); flex: none;
+    padding: 8px 14px; border-radius: 16px; box-shadow: var(--in); font: clamp(12px, 1.7vh, 14px) Consolas, monospace;
   }
-  li { display: flex; justify-content: space-between; align-items: center; padding: 0 2px; min-height: 0; gap: 4px; white-space: nowrap; }
-  .hint { font-size: 11px; color: var(--sub); }
+  li { display: grid; grid-template-columns: 3em 1fr 1fr; align-items: center; min-height: 0; white-space: nowrap; }
+  li.head { color: var(--sub); font-family: inherit; font-size: 11px; border-bottom: 1px solid var(--dark); }
+  .hint { font-size: 12px; color: var(--sub); }
   @media (max-width: 760px) {
     .wrap { flex-direction: column; }
     .scene { flex: 1; }
     .panel { flex: none; }
     .hint { display: none; }
   }
-  @media (max-height: 560px) { .hint, .stats { display: none; } }
+  @media (max-height: 560px) { .hint { display: none; } }
+  /* 작은 화면에서는 잘리지 않고 스크롤됩니다 */
+  @media (max-width: 760px), (max-height: 560px) {
+    html, body { height: auto; overflow: auto; }
+    body { min-height: 100dvh; }
+    .wrap { flex: none; min-height: 75vh; }
+  }
+  @media (max-width: 760px) { .scene { flex: none; height: 38vh; } }
 </style>
 </head>
 <body>
@@ -81,13 +92,18 @@
         <button id="lap" disabled>기록</button>
         <button id="reset" disabled>초기화</button>
       </div>
+      <div class="tools">
+        <button id="copy" disabled>기록 복사</button>
+        <button id="still">풍경 멈춤</button>
+        <button id="full">전체 화면</button>
+      </div>
       <div class="stats">
         <div class="stat">오늘 남은 시간<b id="left"></b></div>
         <div class="stat">올해 지나간 시간<b id="year"></b></div>
-        <div class="stat">뛴 심장(분당 70회)<b id="beat">0번</b></div>
+        <div class="stat">심장 박동(추정)<b id="beat">0번</b></div>
       </div>
-      <ol id="laps" aria-label="최근 기록 8개"></ol>
-      <p class="hint">Space 시작/멈춤 · L 기록 · R 초기화 · 최근 기록 8개 표시</p>
+      <ol id="laps" aria-label="최근 기록 8개, 구간과 누적 시간"></ol>
+      <p class="hint">Space 시작/멈춤 · L 기록 · R 초기화 · F 전체 화면<br>최근 8개 표시 · 복사하면 전체 기록</p>
     </main>
   </div>
 
@@ -102,9 +118,10 @@
     [1800, "30분. 몰입이 깊어지고 있습니다."],
     [3600, "1시간. 하루의 24분의 1을 온전히 썼습니다."]
   ];
-  let running = false, startedAt = 0, saved = 0, lapCount = 0, frame = 0;
+  let running = false, startedAt = 0, saved = 0, laps = [], frame = 0, undo = null;
+  const KEY = "sea-stopwatch";
 
-  const elapsed = () => saved + (running ? performance.now() - startedAt : 0);
+  const elapsed = () => saved + (running ? Date.now() - startedAt : 0);
   const pad = n => String(n).padStart(2, "0");
   function format(ms) {
     const cs = Math.floor(ms / 10), s = Math.floor(cs / 100);
@@ -122,33 +139,62 @@
   }
   function loop() { render(); frame = requestAnimationFrame(loop); }
 
+  function store() {
+    try { localStorage.setItem(KEY, JSON.stringify({ running, startedAt, saved, laps, undo })); } catch {}
+  }
+  const split = i => format(laps[i] - (laps[i - 1] || 0));
+  const short = t => t.replace(/^00:/, "");
+  function paint() {
+    $("laps").innerHTML = laps.map((ms, i) =>
+      `<li><span>${i + 1}</span><span>${short(split(i))}</span><span>${short(format(ms))}</span></li>`
+    ).slice(-8).reverse().join("");
+    $("laps").insertAdjacentHTML("afterbegin", `<li class="head"><span>번호</span><span>구간</span><span>누적</span></li>`);
+    const used = elapsed() > 0;
+    $("start").textContent = running ? "멈춤" : used ? "계속" : "시작";
+    $("lap").disabled = !running;
+    $("reset").disabled = !used && !undo;
+    $("reset").textContent = undo ? "되돌리기" : "초기화";
+    $("copy").disabled = !laps.length;
+    $("copy").textContent = "기록 복사";
+    if (!running) document.title = "바다의 시간";
+    render();
+  }
+  function run() { cancelAnimationFrame(frame); if (running) loop(); }
   function toggle() {
+    undo = null;
     if (running) {
-      saved = elapsed(); running = false; cancelAnimationFrame(frame); render();
+      saved = elapsed(); running = false;
       $("msg").textContent = "잠시 멈췄습니다. 시계는 멈춰도 시간은 흐릅니다.";
     } else {
-      startedAt = performance.now(); running = true; loop();
+      startedAt = Date.now(); running = true;
     }
-    $("start").textContent = running ? "멈춤" : "계속";
-    $("lap").disabled = !running;
-    $("reset").disabled = false;
+    run(); paint(); store();
   }
   function lap() {
     if (!running) return;
-    const li = document.createElement("li");
-    li.innerHTML = `<span>기록 ${++lapCount}</span><span>${format(elapsed())}</span>`;
-    $("laps").prepend(li);
-    while ($("laps").children.length > 8) $("laps").lastElementChild.remove();
+    laps.push(elapsed()); paint(); store();
   }
   function reset() {
-    cancelAnimationFrame(frame);
-    running = false; saved = 0; lapCount = 0;
-    render();
-    $("laps").textContent = "";
-    $("start").textContent = "시작";
-    $("lap").disabled = $("reset").disabled = true;
-    $("msg").textContent = "숫자는 0으로 돌아가도, 지나간 시간은 돌아오지 않습니다.";
+    if (undo) {                       // 실수로 지운 기록 되살리기
+      ({ saved, laps } = undo); undo = null;
+      $("msg").textContent = "기록을 되살렸습니다. 계속을 누르면 이어집니다.";
+    } else {
+      if (!elapsed()) return;
+      undo = { saved: elapsed(), laps };
+      running = false; saved = 0; laps = [];
+      $("msg").textContent = "초기화했습니다. 실수였다면 되돌리기를 누르세요.";
+    }
+    run(); paint(); store();
   }
+  async function copy() {
+    const rows = laps.map((ms, i) => `${i + 1}\t${split(i)}\t${format(ms)}`).join("\n");
+    try {
+      await navigator.clipboard.writeText("번호\t구간\t누적\n" + rows);
+      $("copy").textContent = "복사했습니다";
+    } catch { $("copy").textContent = "복사 실패"; }
+  }
+  const full = () => document.fullscreenElement
+    ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 
   function clock() {
     const now = new Date();
@@ -158,26 +204,46 @@
     $("year").textContent = ((now - from) / (to - from) * 100).toFixed(1) + "%";
   }
   clock(); setInterval(clock, 1000);
+  // 다른 탭을 보고 있어도 탭 제목에서 시간이 보입니다
+  setInterval(() => { if (running) document.title = format(elapsed()).slice(0, 8) + " · 바다의 시간"; }, 500);
+
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Number.isFinite(d.saved) && Number.isFinite(d.startedAt) && Array.isArray(d.laps)) {
+      running = !!d.running; startedAt = d.startedAt; saved = d.saved; laps = d.laps.filter(Number.isFinite);
+      undo = d.undo || null;
+      if (!running && saved) $("msg").textContent = "지난 시간을 그대로 간직하고 있었습니다.";
+    }
+  } catch {}
+  run(); paint();
 
   $("start").onclick = toggle;
   $("lap").onclick = lap;
   $("reset").onclick = reset;
+  $("copy").onclick = copy;
+  $("full").onclick = full;
   addEventListener("keydown", e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); toggle(); }
     else if (e.code === "KeyL") lap();
     else if (e.code === "KeyR") reset();
+    else if (e.code === "KeyF") full();
   });
   addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });
 
   // ───── 바닷가 풍경 ─────
   const canvas = $("sea"), g = canvas.getContext("2d");
-  let W = 0, H = 0;
+  let W = 0, H = 0, now = 8000, last;
+  let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const showStill = () => { $("still").textContent = still ? "풍경 재생" : "풍경 멈춤"; };
+  $("still").onclick = () => { still = !still; showStill(); };
+  showStill();
   new ResizeObserver(() => {
     const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
     W = r.width; H = r.height;
     canvas.width = W * d; canvas.height = H * d;
     g.setTransform(d, 0, 0, d, 0, 0);
+    draw(now);
   }).observe(canvas);
 
   const DAY = 48; // 해가 뜨고 지고 밤을 지나는 한 바퀴(초)
@@ -210,8 +276,12 @@
     g.stroke();
   }
 
+  function animate(ms) {
+    requestAnimationFrame(animate);
+    if (!still) { now += Math.min(100, ms - (last ?? ms)); draw(now); }
+    last = ms;
+  }
   function draw(ms) {
-    requestAnimationFrame(draw);
     if (!W || !H) return;
     const t = ms / 1000;
     const phase = (t / DAY + .08) % 1;
@@ -312,7 +382,7 @@
       gull(x, y, (8 + (i % 3) * 3) * sizes, Math.sin(t * (5 + i % 3) + i));
     }
   }
-  requestAnimationFrame(draw);
+  requestAnimationFrame(animate);
 </script>
 </body>
 </html>
